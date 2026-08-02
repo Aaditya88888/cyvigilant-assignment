@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Smile, Paperclip, Send } from "lucide-react";
+import { Send } from "lucide-react";
 
 export default function MessageInput({ onSendMessage }) {
   const [text, setText] = useState("");
@@ -34,25 +34,8 @@ export default function MessageInput({ onSendMessage }) {
           className="w-full bg-transparent resize-none border-none outline-none text-[15px] text-[#1e293b] dark:text-slate-100 placeholder-[#94a3b8] dark:placeholder-slate-500 font-normal leading-relaxed custom-scrollbar"
         />
 
-        {/* Bottom Actions Row inside Card */}
-        <div className="flex items-center justify-between pt-2">
-          <div className="flex items-center gap-3 text-[#64748b] dark:text-slate-400">
-            <button
-              type="button"
-              title="Add emoji"
-              className="p-1 hover:text-[#5c4efe] dark:hover:text-indigo-400 transition-colors cursor-pointer"
-            >
-              <Smile className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              title="Attach file"
-              className="p-1 hover:text-[#5c4efe] dark:hover:text-indigo-400 transition-colors cursor-pointer"
-            >
-              <Paperclip className="w-5 h-5" />
-            </button>
-          </div>
-
+        {/* Bottom Action Row with Send button */}
+        <div className="flex items-center justify-end pt-2">
           <button
             type="submit"
             disabled={!text.trim()}

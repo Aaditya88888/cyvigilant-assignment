@@ -68,12 +68,9 @@ export default function App() {
         const formattedName =
           user.username.charAt(0).toUpperCase() + user.username.slice(1);
 
-        // Success & Welcome toasts
-        toast.success(res.message || `Login successful for ${formattedName}!`, {
-          toastId: "login_success",
-        });
-        toast.info(`Welcome ${formattedName} 👋`, {
-          toastId: "welcome_toast",
+        // Single green success toast
+        toast.success(`Welcome back, ${formattedName}! 👋`, {
+          toastId: "welcome_success",
         });
 
         // Load conversations
