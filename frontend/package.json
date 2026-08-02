@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "cyvigilant-assignment": "file:..",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
   },
