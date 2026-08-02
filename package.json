@@ -17,5 +17,8 @@
   "bugs": {
     "url": "https://github.com/Aaditya88888/cyvigilant-assignment/issues"
   },
-  "homepage": "https://github.com/Aaditya88888/cyvigilant-assignment#readme"
+  "homepage": "https://github.com/Aaditya88888/cyvigilant-assignment#readme",
+  "dependencies": {
+    "@google/genai": "^2.15.0"
+  }
 }

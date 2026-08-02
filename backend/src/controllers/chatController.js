@@ -1,0 +1,124 @@
+import User from "../models/User.js";
+import Conversation from "../models/Conversation.js";
+import Message from "../models/Message.js";
+import { generateAIResponse } from "../lib/gemini.js";
+
+export const sendMessage = async (req, res) => {
+  try {
+    const { userId, conversationId, message } = req.chatData;
+
+    // Check if user exists
+    const user = await User.findById(userId);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    let conversation;
+
+    // Create new conversation if this is the first message
+    if (!conversationId) {
+      conversation = await Conversation.create({
+        user: user._id,
+        title: message,
+      });
+    } else {
+      conversation = await Conversation.findById(conversationId);
+
+      if (!conversation) {
+        return res.status(404).json({
+          success: false,
+          message: "Conversation not found.",
+        });
+      }
+    }
+
+    // Save user's message
+    await Message.create({
+      conversation: conversation._id,
+      role: "user",
+      content: message,
+    });
+
+    // Generate AI response
+    const aiReply = await generateAIResponse(message);
+
+    // Save AI response
+    await Message.create({
+      conversation: conversation._id,
+      role: "assistant",
+      content: aiReply,
+    });
+
+    return res.status(200).json({
+      success: true,
+      conversationId: conversation._id,
+      reply: aiReply,
+    });
+  } catch (error) {
+    console.error("Chat Controller Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong.",
+    });
+  }
+};
+
+export const getChatHistory = async (req, res) => {
+  try {
+    const { userId } = req.query;
+
+    if (!userId) {
+      return res.status(400).json({
+        success: false,
+        message: "User ID is required.",
+      });
+    }
+
+    const history = await Conversation.find({
+      user: userId,
+    })
+      .select("_id title updatedAt")
+      .sort({ updatedAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      history,
+    });
+  } catch (error) {
+    console.error("Get History Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error.",
+    });
+  }
+};
+
+export const getConversationMessages = async (req, res) => {
+  try {
+    const { conversationId } = req.params;
+
+    const messages = await Message.find({
+      conversation: conversationId,
+    })
+      .select("role content createdAt")
+      .sort({ createdAt: 1 });
+
+    return res.status(200).json({
+      success: true,
+      messages,
+    });
+  } catch (error) {
+    console.error("Get Messages Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal Server Error.",
+    });
+  }
+};
