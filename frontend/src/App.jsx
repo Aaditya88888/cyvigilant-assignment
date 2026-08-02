@@ -14,31 +14,47 @@ import {
   fetchConversationsApi,
   fetchMessagesApi,
   sendChatMessageApi,
+  deleteConversationApi,
 } from "./services/api";
 
 export default function App() {
-  const [currentUser, setCurrentUser] = useState(null);
-  const [validatingUser, setValidatingUser] = useState(false);
+  // Saved user session
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem("chat_user");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
 
+  const [validatingUser, setValidatingUser] = useState(false);
   const [conversations, setConversations] = useState([]);
   const [activeId, setActiveId] = useState(null);
 
   const [messages, setMessages] = useState([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
+  const [isAiTyping, setIsAiTyping] = useState(false);
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
 
-  // Sync dark theme class to root html element
+  // Load user data on startup if already authenticated
   useEffect(() => {
-    if (darkMode) {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
+    if (currentUser && currentUser._id) {
+      fetchConversationsApi(currentUser._id)
+        .then((userHistory) => {
+          setConversations(userHistory);
+          if (userHistory.length > 0) {
+            const firstId = userHistory[0]._id || userHistory[0].id;
+            setActiveId(firstId);
+            loadMessagesForConversation(firstId);
+          }
+        })
+        .catch(() => {});
     }
-  }, [darkMode]);
+  }, [currentUser?._id]);
 
-  // Handle Username Submission & Backend Validation
+  // Handle Username Modal Submission
   const handleUsernameSubmit = async (usernameInput) => {
     setValidatingUser(true);
     try {
@@ -47,21 +63,20 @@ export default function App() {
       if (res.success && res.user) {
         const user = res.user;
         setCurrentUser(user);
+        localStorage.setItem("chat_user", JSON.stringify(user));
 
         const formattedName =
           user.username.charAt(0).toUpperCase() + user.username.slice(1);
 
-        // Success Toast
+        // Success & Welcome toasts
         toast.success(res.message || `Login successful for ${formattedName}!`, {
           toastId: "login_success",
         });
-
-        // Welcome Toast
         toast.info(`Welcome ${formattedName} 👋`, {
           toastId: "welcome_toast",
         });
 
-        // Populate history
+        // Load conversations
         const userHistory = res.history || [];
         setConversations(userHistory);
 
@@ -87,7 +102,19 @@ export default function App() {
     }
   };
 
-  // Helper to load messages for a given conversation ID
+  // Logout flow
+  const handleLogout = () => {
+    setCurrentUser(null);
+    setActiveId(null);
+    setMessages([]);
+    setConversations([]);
+    localStorage.removeItem("chat_user");
+    toast.success("Logged out successfully", {
+      toastId: "logout_succ",
+    });
+  };
+
+  // Helper to load messages for a conversation ID
   const loadMessagesForConversation = async (convId) => {
     if (!convId) {
       setMessages([]);
@@ -113,20 +140,53 @@ export default function App() {
     loadMessagesForConversation(convId);
   };
 
+  // Delete Conversation permanently via Backend API
+  const handleDeleteConversation = async (convId) => {
+    try {
+      const res = await deleteConversationApi(convId);
+
+      if (res.success) {
+        const updatedConvs = conversations.filter(
+          (c) => (c._id || c.id) !== convId
+        );
+        setConversations(updatedConvs);
+
+        if (activeId === convId) {
+          if (updatedConvs.length > 0) {
+            const nextId = updatedConvs[0]._id || updatedConvs[0].id;
+            setActiveId(nextId);
+            loadMessagesForConversation(nextId);
+          } else {
+            setActiveId(null);
+            setMessages([]);
+          }
+        }
+
+        toast.success("Chat deleted successfully", {
+          toastId: "del_chat_success",
+        });
+      } else {
+        toast.error(res.message || "Failed to delete chat.");
+      }
+    } catch (err) {
+      toast.error(err.message || "Failed to delete chat.");
+    }
+  };
+
   // Start New Chat
   const handleNewChat = () => {
     setActiveId(null);
     setMessages([]);
   };
 
-  // Send Message Handler
+  // Send Message & Trigger AI Response Animation
   const handleSendMessage = async (text) => {
     if (!currentUser) {
       toast.error("Please enter a username first.");
       return;
     }
 
-    // Optimistically show user message
+    // Optimistically render user message
     const tempUserMsg = {
       id: `temp_${Date.now()}`,
       role: "user",
@@ -134,6 +194,9 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
     setMessages((prev) => [...prev, tempUserMsg]);
+
+    // Show 3-dot AI typing animation
+    setIsAiTyping(true);
 
     try {
       const res = await sendChatMessageApi(currentUser._id, activeId, text);
@@ -153,6 +216,8 @@ export default function App() {
       }
     } catch (err) {
       toast.error(err.message || "Failed to send message.");
+    } finally {
+      setIsAiTyping(false);
     }
   };
 
@@ -181,7 +246,7 @@ export default function App() {
     : "AI Support Assistant";
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#f8fafc] dark:bg-[#070a12] text-[#0f172a] dark:text-slate-100 transition-colors">
+    <div className="flex h-screen h-[100dvh] w-screen overflow-hidden bg-[#f8fafc] dark:bg-[#070a12] text-[#0f172a] dark:text-slate-100 transition-colors">
       {/* Toastify Container */}
       <ToastContainer
         position="top-right"
@@ -193,7 +258,6 @@ export default function App() {
         pauseOnFocusLoss
         draggable
         pauseOnHover
-        theme={darkMode ? "dark" : "light"}
       />
 
       {/* Step 1: Initial Screen Username Modal Popup */}
@@ -212,6 +276,7 @@ export default function App() {
         activeId={activeId}
         onSelectConversation={handleSelectConversation}
         onNewChat={handleNewChat}
+        onDeleteConversation={handleDeleteConversation}
         currentUser={currentUser}
       />
 
@@ -222,6 +287,7 @@ export default function App() {
           activeId={activeId}
           onSelectConversation={handleSelectConversation}
           onNewChat={handleNewChat}
+          onDeleteConversation={handleDeleteConversation}
           currentUser={currentUser}
         />
       </div>
@@ -232,14 +298,14 @@ export default function App() {
         <Header
           activeTitle={activeTitle}
           onToggleMobileSidebar={() => setMobileSidebarOpen(true)}
-          darkMode={darkMode}
-          onToggleTheme={() => setDarkMode((prev) => !prev)}
+          onLogout={handleLogout}
         />
 
         {/* Scrollable Chat Area */}
         <ChatArea
           messages={messages}
           loadingMessages={loadingMessages}
+          isAiTyping={isAiTyping}
           onToggleLike={handleToggleLike}
         />
 

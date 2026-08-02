@@ -1,5 +1,5 @@
 import React from "react";
-import { Bot, Plus, MessageSquare, ChevronDown } from "lucide-react";
+import { Bot, Plus, MessageSquare, ChevronDown, Trash2 } from "lucide-react";
 
 function formatTimestamp(dateStr) {
   if (!dateStr) return "";
@@ -32,6 +32,7 @@ export default function Sidebar({
   activeId,
   onSelectConversation,
   onNewChat,
+  onDeleteConversation,
   onCloseMobile,
   currentUser,
 }) {
@@ -97,7 +98,7 @@ export default function Sidebar({
                     onSelectConversation(convId);
                     if (onCloseMobile) onCloseMobile();
                   }}
-                  className={`w-full px-3.5 py-3 rounded-xl flex items-center justify-between text-[14px] cursor-pointer transition-all ${
+                  className={`group w-full px-3.5 py-3 rounded-xl flex items-center justify-between text-[14px] cursor-pointer transition-all ${
                     isActive
                       ? "bg-[#5c4efe]/15 border border-[#5c4efe] text-white shadow-sm"
                       : "bg-transparent border border-transparent text-[#94a3b8] hover:bg-[#171e31] hover:text-white"
@@ -113,9 +114,24 @@ export default function Sidebar({
                       {conv.title}
                     </span>
                   </div>
-                  <span className="text-[12px] text-[#64748b] shrink-0 font-normal">
-                    {timeDisplay}
-                  </span>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-[12px] text-[#64748b] font-normal group-hover:hidden md:group-hover:inline">
+                      {timeDisplay}
+                    </span>
+
+                    {/* Delete Chat Button */}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (onDeleteConversation) onDeleteConversation(convId);
+                      }}
+                      title="Delete conversation"
+                      className="p-1 rounded-lg text-[#64748b] hover:text-rose-400 hover:bg-rose-500/10 transition-colors opacity-80 md:opacity-0 group-hover:opacity-100 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               );
             })

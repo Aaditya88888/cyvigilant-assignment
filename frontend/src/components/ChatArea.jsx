@@ -8,7 +8,7 @@ function formatMessageTime(timeStr) {
   return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", hour12: true });
 }
 
-export default function ChatArea({ messages, loadingMessages, onToggleLike }) {
+export default function ChatArea({ messages, loadingMessages, isAiTyping, onToggleLike }) {
   const [copiedId, setCopiedId] = useState(null);
 
   const handleCopy = (id, text) => {
@@ -38,7 +38,7 @@ export default function ChatArea({ messages, loadingMessages, onToggleLike }) {
       </div>
 
       {/* Empty Messages State */}
-      {(!messages || messages.length === 0) && (
+      {(!messages || messages.length === 0) && !isAiTyping && (
         <div className="flex flex-col items-center justify-center py-12 text-center">
           <div className="w-12 h-12 rounded-2xl bg-[#5c4efe]/10 flex items-center justify-center mb-3">
             <Bot className="w-6 h-6 text-[#5c4efe]" />
@@ -140,6 +140,21 @@ export default function ChatArea({ messages, loadingMessages, onToggleLike }) {
             </div>
           );
         })}
+
+      {/* AI 3-Dot Typing Indicator Animation */}
+      {isAiTyping && (
+        <div className="flex items-start gap-3 w-full max-w-[92%] md:max-w-[80%] animate-fade-in">
+          <div className="w-9 h-9 rounded-full bg-[#f0edff] dark:bg-[#1b1744] border border-[#e0daff] dark:border-[#372f7d] flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+            <Bot className="w-5 h-5 text-[#5c4efe] dark:text-[#a5b4fc]" />
+          </div>
+
+          <div className="bg-white dark:bg-[#111726] border border-[#e2e8f0]/90 dark:border-[#192238] rounded-2xl px-5 py-4 shadow-2xs flex items-center gap-1.5 min-w-[75px]">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#5c4efe] animate-bounce [animation-delay:-0.32s]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#5c4efe] animate-bounce [animation-delay:-0.16s]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#5c4efe] animate-bounce" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

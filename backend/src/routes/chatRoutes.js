@@ -6,6 +6,7 @@ import {
   sendMessage,
   getChatHistory,
   getConversationMessages,
+  deleteConversation,
 } from "../controllers/chatController.js";
 
 const router = express.Router();
@@ -21,6 +22,13 @@ router.get(
   "/history/:conversationId",
   validateConversationId,
   getConversationMessages,
+);
+
+// Delete a specific conversation permanently
+router.delete(
+  "/:conversationId",
+  validateConversationId,
+  deleteConversation,
 );
 
 export default router;

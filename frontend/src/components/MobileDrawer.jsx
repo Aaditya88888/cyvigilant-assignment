@@ -9,6 +9,7 @@ export default function MobileDrawer({
   activeId,
   onSelectConversation,
   onNewChat,
+  onDeleteConversation,
   currentUser,
 }) {
   if (!isOpen) return null;
@@ -36,6 +37,7 @@ export default function MobileDrawer({
           activeId={activeId}
           onSelectConversation={onSelectConversation}
           onNewChat={onNewChat}
+          onDeleteConversation={onDeleteConversation}
           onCloseMobile={onClose}
           currentUser={currentUser}
         />

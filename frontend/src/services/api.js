@@ -71,3 +71,19 @@ export async function sendChatMessageApi(userId, conversationId, message) {
     throw new Error(error.message || "Network error while sending message");
   }
 }
+
+export async function deleteConversationApi(conversationId) {
+  try {
+    const response = await fetch(`${API_BASE_URL}/chat/${conversationId}`, {
+      method: "DELETE",
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to delete conversation");
+    }
+    return data;
+  } catch (error) {
+    throw new Error(error.message || "Network error while deleting conversation");
+  }
+}
