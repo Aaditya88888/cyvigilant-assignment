@@ -1,5 +1,5 @@
 import express from "express";
-import cors from "cors";
+// import cors from "cors";
 import path from "path";
 
 import { ENV } from "./lib/env.js";
@@ -11,7 +11,7 @@ const app = express();
 const __dirname = path.resolve();
 
 // Middleware
-app.use(cors());
+// app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
