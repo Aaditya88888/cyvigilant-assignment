@@ -25,10 +25,6 @@ router.get(
 );
 
 // Delete a specific conversation permanently
-router.delete(
-  "/:conversationId",
-  validateConversationId,
-  deleteConversation,
-);
+router.delete("/:conversationId", validateConversationId, deleteConversation);
 
 export default router;

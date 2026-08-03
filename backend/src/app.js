@@ -10,8 +10,6 @@ const app = express();
 
 const __dirname = path.resolve();
 
-// Middleware
-// app.use(cors());
 app.use(
   cors({
     origin: "http://localhost:5173",

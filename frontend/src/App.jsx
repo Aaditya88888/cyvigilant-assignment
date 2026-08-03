@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { Routes, Route, useNavigate, useParams, Navigate } from "react-router-dom";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
@@ -17,7 +18,10 @@ import {
   deleteConversationApi,
 } from "./services/api";
 
-export default function App() {
+function ChatMain() {
+  const { conversationId } = useParams();
+  const navigate = useNavigate();
+
   // Saved user session
   const [currentUser, setCurrentUser] = useState(() => {
     try {
@@ -30,7 +34,6 @@ export default function App() {
 
   const [validatingUser, setValidatingUser] = useState(false);
   const [conversations, setConversations] = useState([]);
-  const [activeId, setActiveId] = useState(null);
 
   const [messages, setMessages] = useState([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
@@ -38,21 +41,60 @@ export default function App() {
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
-  // Load user data on startup if already authenticated
+  const activeId = conversationId || null;
+
+  // Ref to track latest active conversation request to avoid race conditions
+  const activeFetchIdRef = useRef(null);
+
+  // Load user's conversations list whenever currentUser changes
   useEffect(() => {
     if (currentUser && currentUser._id) {
       fetchConversationsApi(currentUser._id)
         .then((userHistory) => {
           setConversations(userHistory);
-          if (userHistory.length > 0) {
-            const firstId = userHistory[0]._id || userHistory[0].id;
-            setActiveId(firstId);
-            loadMessagesForConversation(firstId);
-          }
         })
         .catch(() => {});
+    } else {
+      setConversations([]);
     }
   }, [currentUser?._id]);
+
+  // Load messages whenever activeId (from URL) or currentUser changes
+  useEffect(() => {
+    if (!currentUser || !currentUser._id) return;
+
+    if (!activeId) {
+      setMessages([]);
+      setLoadingMessages(false);
+      return;
+    }
+
+    activeFetchIdRef.current = activeId;
+    setLoadingMessages(true);
+
+    fetchMessagesApi(activeId)
+      .then((msgs) => {
+        // Guard against race conditions: only update if still on same conversation
+        if (activeFetchIdRef.current === activeId) {
+          setMessages(msgs);
+        }
+      })
+      .catch((err) => {
+        if (activeFetchIdRef.current === activeId) {
+          toast.error(err.message || "Failed to load conversation", {
+            toastId: `conv_err_${activeId}`,
+          });
+          setMessages([]);
+          // Navigate gracefully to /chat if conversation ID is invalid/deleted/not found
+          navigate("/chat", { replace: true });
+        }
+      })
+      .finally(() => {
+        if (activeFetchIdRef.current === activeId) {
+          setLoadingMessages(false);
+        }
+      });
+  }, [activeId, currentUser?._id, navigate]);
 
   // Handle Username Modal Submission
   const handleUsernameSubmit = async (usernameInput) => {
@@ -68,23 +110,12 @@ export default function App() {
         const formattedName =
           user.username.charAt(0).toUpperCase() + user.username.slice(1);
 
-        // Single green success toast
         toast.success(`Welcome back, ${formattedName}! 👋`, {
           toastId: "welcome_success",
         });
 
-        // Load conversations
         const userHistory = res.history || [];
         setConversations(userHistory);
-
-        if (userHistory.length > 0) {
-          const firstConvId = userHistory[0]._id || userHistory[0].id;
-          setActiveId(firstConvId);
-          loadMessagesForConversation(firstConvId);
-        } else {
-          setActiveId(null);
-          setMessages([]);
-        }
       } else {
         toast.error(res.message || "Failed to validate username.", {
           toastId: "val_err",
@@ -102,39 +133,25 @@ export default function App() {
   // Logout flow
   const handleLogout = () => {
     setCurrentUser(null);
-    setActiveId(null);
     setMessages([]);
     setConversations([]);
     localStorage.removeItem("chat_user");
+    navigate("/chat");
     toast.success("Logged out successfully", {
       toastId: "logout_succ",
     });
   };
 
-  // Helper to load messages for a conversation ID
-  const loadMessagesForConversation = async (convId) => {
-    if (!convId) {
-      setMessages([]);
-      return;
-    }
-    setLoadingMessages(true);
-    try {
-      const msgs = await fetchMessagesApi(convId);
-      setMessages(msgs);
-    } catch (err) {
-      toast.error(err.message || "Error loading messages", {
-        toastId: "msg_err",
-      });
-    } finally {
-      setLoadingMessages(false);
-    }
-  };
-
-  // Switch Active Conversation
+  // Switch Active Conversation via React Router
   const handleSelectConversation = (convId) => {
     if (convId === activeId) return;
-    setActiveId(convId);
-    loadMessagesForConversation(convId);
+    navigate(`/chat/${convId}`);
+  };
+
+  // Start New Chat via React Router
+  const handleNewChat = () => {
+    if (!activeId) return;
+    navigate("/chat");
   };
 
   // Delete Conversation permanently via Backend API
@@ -151,11 +168,9 @@ export default function App() {
         if (activeId === convId) {
           if (updatedConvs.length > 0) {
             const nextId = updatedConvs[0]._id || updatedConvs[0].id;
-            setActiveId(nextId);
-            loadMessagesForConversation(nextId);
+            navigate(`/chat/${nextId}`);
           } else {
-            setActiveId(null);
-            setMessages([]);
+            navigate("/chat");
           }
         }
 
@@ -168,12 +183,6 @@ export default function App() {
     } catch (err) {
       toast.error(err.message || "Failed to delete chat.");
     }
-  };
-
-  // Start New Chat
-  const handleNewChat = () => {
-    setActiveId(null);
-    setMessages([]);
   };
 
   // Send Message & Trigger AI Response Animation
@@ -191,8 +200,6 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
     setMessages((prev) => [...prev, tempUserMsg]);
-
-    // Show 3-dot AI typing animation
     setIsAiTyping(true);
 
     try {
@@ -200,14 +207,19 @@ export default function App() {
 
       if (res.success) {
         const targetConvId = res.conversationId;
-        setActiveId(targetConvId);
 
         // Fetch fresh conversation list to update sidebar titles & timestamps
         const updatedHistory = await fetchConversationsApi(currentUser._id);
         setConversations(updatedHistory);
 
-        // Fetch complete message stream
-        await loadMessagesForConversation(targetConvId);
+        if (activeId !== targetConvId) {
+          // Navigating to /chat/:targetConvId triggers message load via useEffect
+          navigate(`/chat/${targetConvId}`);
+        } else {
+          // If already on that conversation, fetch updated message list
+          const msgs = await fetchMessagesApi(targetConvId);
+          setMessages(msgs);
+        }
       } else {
         toast.error(res.message || "Failed to get AI response.");
       }
@@ -310,5 +322,16 @@ export default function App() {
         <MessageInput onSendMessage={handleSendMessage} />
       </main>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/chat" replace />} />
+      <Route path="/chat" element={<ChatMain />} />
+      <Route path="/chat/:conversationId" element={<ChatMain />} />
+      <Route path="*" element={<Navigate to="/chat" replace />} />
+    </Routes>
   );
 }

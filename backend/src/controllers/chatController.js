@@ -109,6 +109,14 @@ export const getConversationMessages = async (req, res) => {
   try {
     const { conversationId } = req.params;
 
+    const conversation = await Conversation.findById(conversationId);
+    if (!conversation) {
+      return res.status(404).json({
+        success: false,
+        message: "Conversation not found.",
+      });
+    }
+
     const messages = await Message.find({
       conversation: conversationId,
     })
