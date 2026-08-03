@@ -22,15 +22,26 @@ export async function validateUsernameApi(username) {
   }
 }
 
-export async function fetchConversationsApi(userId) {
+export async function fetchConversationsApi(userId, searchQuery = "", options = {}) {
   try {
-    const response = await fetch(`${API_BASE_URL}/chat/history?userId=${userId}`);
+    let url = `${API_BASE_URL}/chat/history?userId=${userId}`;
+    if (searchQuery && searchQuery.trim()) {
+      url += `&search=${encodeURIComponent(searchQuery.trim())}`;
+    }
+
+    const response = await fetch(url, {
+      signal: options.signal,
+    });
     const data = await response.json();
     if (!response.ok) {
       throw new Error(data.message || "Failed to fetch conversations");
     }
     return data.history || [];
   } catch (error) {
+    if (error.name === "AbortError") {
+      // Re-throw AbortError so caller knows the request was intentionally cancelled
+      throw error;
+    }
     throw new Error(error.message || "Failed to load conversations");
   }
 }

@@ -70,7 +70,7 @@ export const sendMessage = async (req, res) => {
 
 export const getChatHistory = async (req, res) => {
   try {
-    const { userId } = req.query;
+    const { userId, search } = req.query;
 
     if (!userId) {
       return res.status(400).json({
@@ -79,9 +79,15 @@ export const getChatHistory = async (req, res) => {
       });
     }
 
-    const history = await Conversation.find({
-      user: userId,
-    })
+    // Build filter object for user's conversations
+    const filter = { user: userId };
+
+    // If search term is provided, perform case-insensitive regex search on conversation title
+    if (search && search.trim()) {
+      filter.title = { $regex: search.trim(), $options: "i" };
+    }
+
+    const history = await Conversation.find(filter)
       .select("_id title updatedAt")
       .sort({ updatedAt: -1 });
 
